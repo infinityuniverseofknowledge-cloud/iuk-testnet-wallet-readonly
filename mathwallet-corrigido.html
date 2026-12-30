@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10263d">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>IUK · Conexão BSC Testnet</title>
+  <style>
+    :root { color-scheme: dark; --bg:#091522; --panel:#10263d; --line:#29445d; --text:#f1f6fb; --muted:#b8c8d8; --accent:#70e1c1; --danger:#ffbdad; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    main { width:100%; max-width:680px; margin:0 auto; padding:20px 16px 32px; }
+    h1 { font-size:1.5rem; margin:0 0 5px; }
+    h2 { font-size:1.08rem; margin:0 0 12px; }
+    p { margin:8px 0; }
+    .sub,.muted { color:var(--muted); }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
+    .notice { border-left:4px solid var(--accent); }
+    .warning { border-left:4px solid var(--danger); }
+    button,input { width:100%; min-height:48px; border-radius:10px; font:inherit; }
+    button { border:0; padding:11px 14px; background:var(--accent); color:#081a20; font-weight:700; cursor:pointer; touch-action:manipulation; }
+    button:disabled { opacity:.52; cursor:not-allowed; }
+    input { margin:5px 0 10px; padding:10px 12px; background:#07111c; color:var(--text); border:1px solid #58718a; }
+    label { display:block; font-weight:650; margin-top:12px; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    dl { margin:0; display:grid; grid-template-columns:1fr; gap:10px; }
+    dt { color:var(--muted); font-size:.92rem; }
+    dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+    code { font-size:.85rem; overflow-wrap:anywhere; }
+    .status { min-height:1.5em; font-weight:650; }
+    .small { font-size:.9rem; }
+    @media (max-width:380px) { main { padding:16px 12px 24px; } .row { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>IUK · BSC Testnet</h1>
+    <p class="sub">Leitura local da carteira e cotação indicativa IUK → WBNB</p>
+  </header>
+
+  <section class="card warning" aria-label="Aviso de segurança">
+    <strong>Somente leitura — isto não é IA e não faz trocas.</strong>
+    <p>Nunca informe frase-semente, chave privada ou senha. Esta página não pede nem recebe esses dados. Confira a conta e a rede no próprio MathWallet antes de continuar.</p>
+    <p class="small">Rede permitida: BSC Testnet, chain ID 97. Sem transações, assinaturas, aprovações, permissões ou automação. Não há promessa de execução da cotação.</p>
+  </section>
+
+  <section class="card">
+    <h2>Carteira</h2>
+    <p id="providerStatus" class="muted">Aguardando ação explícita.</p>
+    <button id="connectButton" type="button">Conectar carteira</button>
+    <p id="accountLine" class="small" aria-live="polite">Conta: não conectada nesta página</p>
+    <p id="networkLine" class="small">Rede: ainda não verificada</p>
+    <p id="status" class="status" aria-live="polite">Nenhuma leitura iniciada.</p>
+  </section>
+
+  <section class="card">
+    <h2>Leituras e cotação</h2>
+    <p class="small muted">As consultas usam um único bloco fixado. Digite um valor de IUK para incluir a cotação.</p>
+    <label for="amount">Valor de entrada (IUK)</label>
+    <input id="amount" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: 12,5">
+    <div class="row">
+      <button id="refreshButton" type="button" disabled>Atualizar leituras</button>
+      <button id="quoteButton" type="button" disabled>Cotar IUK → WBNB</button>
+    </div>
+    <dl style="margin-top:16px">
+      <div><dt>Bloco consultado</dt><dd id="blockValue">—</dd></div>
+      <div><dt>Saldo IUK</dt><dd id="iukBalance">—</dd></div>
+      <div><dt>Saldo tBNB nativo</dt><dd id="bnbBalance">—</dd></div>
+      <div><dt>Par validado (IUK/WBNB)</dt><dd id="pairValue">—</dd></div>
+      <div><dt>Decimais lidos (IUK / WBNB)</dt><dd id="decimalsValue">—</dd></div>
+      <div><dt>Cotação indicativa</dt><dd id="quoteValue">—</dd></div>
+    </dl>
+    <p class="small muted">Estimativa indicativa não garantida: a saída da rota AMM reflete o impacto de preço da quantidade consultada no estado do pool, mas não inclui taxa do token, gás nem slippage adicional entre consulta e eventual execução. Não habilita negociação.</p>
+  </section>
+  <footer class="small muted">
+    <p>Este arquivo não carrega scripts de terceiros. Ao conectar e consultar, a carteira e o serviço RPC usado pelo provider recebem solicitações; elas podem incluir a conta e consultas de rede. O destino do RPC depende da carteira/provedor. É necessário um navegador integrado compatível.</p>
+    <p>Endereços configurados: IUK <code>0x85C8D0F5fe3Fb5359A6e2E96ed95CF6B76539d57</code>; WBNB <code>0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd</code>; router <code>0xD99D1c33F9fC3444f8101754aBC46c52416550D1</code>; factory <code>0x6725F303b657a9451d8BA641348b6761A6CC7a17</code>; pair esperado <code>0xc4cb71e394cf86f76a76acf6b901405ad02b0dbe</code>.</p>
+  </footer>
+</main>
+  <script>
+(function () {
+  if (typeof window.BigInt !== 'function') {
+    window.__iukBigIntUnavailable = true;
+    var ids = ['connectButton','refreshButton','quoteButton'];
+    for (var i=0; i<ids.length; i++) { var button = document.getElementById(ids[i]); if (button) button.disabled = true; }
+    var status = document.getElementById('status');
+    if (status) status.textContent = 'Este navegador não oferece BigInt; leituras e cotação foram desativadas.';
+  }
+})();
+  </script>
+  <script>
+(function (root) {
+  'use strict';
+  const CONFIG = Object.freeze({
+    chainId: 97,
+    chainHex: '0x61',
+    iuk: '0x85C8D0F5fe3Fb5359A6e2E96ed95CF6B76539d57',
+    wbnb: '0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd',
+    router: '0xD99D1c33F9fC3444f8101754aBC46c52416550D1',
+    factory: '0x6725F303b657a9451d8BA641348b6761A6CC7a17',
+    pair: '0xc4cb71e394cf86f76a76acf6b901405ad02b0dbe'
+  });
+  const ALLOWED = new Set(['eth_chainId','eth_requestAccounts','eth_accounts','eth_getBalance','eth_blockNumber','eth_call']);
+  const SELECTOR = Object.freeze({ decimals:'0x313ce567', balanceOf:'0x70a08231', getPair:'0xe6a43905', token0:'0x0dfe1681', token1:'0xd21220a7', factory:'0xc45a0155', weth:'0xad5c4648', getAmountsOut:'0xd06ca61f' });
+  const fail = (code, message) => { const e = new Error(message); e.code = code; throw e; };
+  const normalizeAddress = (value) => {
+    if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) fail('BAD_ADDRESS','Endereço inválido recebido do provider.');
+    return value.toLowerCase();
+  };
+  const wordAddress = (address) => normalizeAddress(address).slice(2).padStart(64,'0');
+  const toHex = (n) => '0x' + BigInt(n).toString(16);
+  const decodeHex = (v) => {
+    if (typeof v !== 'string' || !/^0x(?:[0-9a-fA-F]{2})*$/.test(v)) fail('BAD_RPC_DATA','Resposta RPC hexadecimal inválida.');
+    return v.slice(2).toLowerCase();
+  };
+  const decodeUint = (v) => {
+    const h = decodeHex(v);
+    if (h.length !== 64) fail('BAD_RPC_DATA','Resposta RPC numérica deve conter exatamente uma palavra ABI de 32 bytes.');
+    return BigInt('0x' + h);
+  };
+  const decodeQuantity = (v) => {
+    if (typeof v !== 'string' || !/^0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)$/.test(v)) fail('BAD_RPC_QUANTITY','Quantidade JSON-RPC não canônica.');
+    const n = BigInt(v);
+    if (n > ((BigInt('1') << BigInt('256')) - BigInt('1'))) fail('BAD_RPC_QUANTITY','Quantidade JSON-RPC excede 256 bits.');
+    return n;
+  };
+  const decodeAddress = (v) => {
+    const h = decodeHex(v);
+    if (h.length !== 64) fail('BAD_RPC_DATA','Resposta RPC de endereço deve conter exatamente uma palavra ABI de 32 bytes.');
+    if (!/^0{24}/.test(h)) fail('BAD_RPC_DATA','Palavra ABI de endereço tem bytes superiores não nulos.');
+    return normalizeAddress('0x' + h.slice(24,64));
+  };
+  function parseUnits(input, decimals) {
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) fail('BAD_DECIMALS','Decimais do token fora do limite aceito.');
+    if (typeof input !== 'string') fail('BAD_AMOUNT','Informe um valor numérico de IUK.');
+    if (input.length > 80) fail('BAD_AMOUNT','Valor longo demais para uma cotação segura.');
+    let s = input.trim();
+    if (s.includes(',') && s.includes('.')) fail('BAD_AMOUNT','Use apenas vírgula ou ponto como separador decimal.');
+    s = s.replace(',', '.');
+    if (!/^\d+(?:\.\d*)?$/.test(s)) fail('BAD_AMOUNT','Valor inválido; use apenas dígitos e um separador decimal.');
+    const parts = s.split('.');
+    const fraction = parts[1] || '';
+    if (fraction.length > decimals) fail('BAD_PRECISION','Há casas decimais além da precisão do token.');
+    const scale = BigInt('10') ** BigInt(decimals);
+    const result = BigInt(parts[0]) * scale + BigInt((fraction + '0'.repeat(decimals)).slice(0,decimals) || '0');
+    if (result <= BigInt('0')) fail('BAD_AMOUNT','O valor precisa ser maior que zero.');
+    if (result > ((BigInt('1') << BigInt('256')) - BigInt('1'))) fail('BAD_AMOUNT','Valor excede o limite inteiro permitido pelo contrato.');
+    return result;
+  }
+  function formatUnits(value, decimals) {
+    const n = BigInt(value), scale = BigInt('10') ** BigInt(decimals);
+    const whole = n / scale;
+    let frac = (n % scale).toString().padStart(decimals,'0').replace(/0+$/,'');
+    let suffix = '';
+    if (frac.length > 6) { frac = frac.slice(0,6); suffix = '…'; }
+    return whole.toString() + (frac ? '.' + frac + suffix : '');
+  }
+  function decodeAmounts(v) {
+    const h = decodeHex(v);
+    if (h.length < 128) fail('BAD_QUOTE','Resposta de cotação incompleta.');
+    const offset = Number(BigInt('0x' + h.slice(0,64)));
+    if (!Number.isSafeInteger(offset) || offset !== 32 || h.length !== 256) fail('BAD_QUOTE','Resposta de cotação não é a codificação canônica de dois valores.');
+    const len = Number(BigInt('0x' + h.slice(offset * 2, (offset + 32) * 2)));
+    if (len !== 2) fail('BAD_QUOTE','Rota de cotação inesperada.');
+    const start = (offset + 32) * 2;
+    return [BigInt('0x' + h.slice(start,start+64)), BigInt('0x' + h.slice(start+64,start+128))];
+  }
+  async function rpc(provider, method, params) {
+    if (!ALLOWED.has(method)) fail('METHOD_BLOCKED','Método RPC não permitido nesta página.');
+    if (!provider || typeof provider.request !== 'function') fail('NO_PROVIDER','Provider EIP-1193 não disponível.');
+    const expected = ({eth_chainId:0,eth_requestAccounts:0,eth_accounts:0,eth_blockNumber:0,eth_getBalance:2,eth_call:2})[method];
+    if (!Array.isArray(params) || params.length !== expected) fail('BAD_PARAMS','Parâmetros RPC inválidos.');
+    return provider.request({method, params});
+  }
+  async function assertContext(provider, account, guard) {
+    const check = () => { if (guard && !guard()) fail('INVALIDATED','A conta ou a rede mudou; leitura invalidada.'); };
+    check();
+    const chain = await rpc(provider,'eth_chainId',[]); check();
+    if (typeof chain !== 'string' || BigInt(chain) !== BigInt('97')) fail('WRONG_CHAIN','Rede recusada: conecte somente à BSC Testnet (chain ID 97).');
+    const accounts = await rpc(provider,'eth_accounts',[]); check();
+    if (!Array.isArray(accounts) || accounts.length === 0 || normalizeAddress(accounts[0]) !== normalizeAddress(account)) fail('ACCOUNT_CHANGED','A primeira conta selecionada pelo provider está ausente ou mudou.');
+    return true;
+  }
+  async function connectWallet(provider) {
+    if (!provider || typeof provider.request !== 'function') fail('NO_PROVIDER','Provider EIP-1193 não disponível neste navegador.');
+    const initialChain = await rpc(provider,'eth_chainId',[]);
+    if (typeof initialChain !== 'string' || BigInt(initialChain) !== BigInt('97')) fail('WRONG_CHAIN','Rede recusada: somente BSC Testnet (chain ID 97) é permitida.');
+    const accounts = await rpc(provider,'eth_requestAccounts',[]);
+    const chain = await rpc(provider,'eth_chainId',[]);
+    if (typeof chain !== 'string' || BigInt(chain) !== BigInt('97')) fail('WRONG_CHAIN','Rede recusada: somente BSC Testnet (chain ID 97) é permitida.');
+    const verified = await rpc(provider,'eth_accounts',[]);
+    if (!Array.isArray(accounts) || !Array.isArray(verified) || accounts.length === 0 || verified.length === 0) fail('NO_ACCOUNT','A carteira não disponibilizou uma conta.');
+    const account = normalizeAddress(accounts[0]);
+    if (normalizeAddress(verified[0]) !== account) fail('ACCOUNT_CHANGED','A primeira conta selecionada mudou durante a conexão.');
+    return account;
+  }
+  function encodeGetAmountsOut(amountIn) {
+    return SELECTOR.getAmountsOut + BigInt(amountIn).toString(16).padStart(64,'0') + '40'.padStart(64,'0') + '2'.padStart(64,'0') + wordAddress(CONFIG.iuk) + wordAddress(CONFIG.wbnb);
+  }
+  async function readSnapshot(provider, account, amountText, guard) {
+    await assertContext(provider,account,guard);
+    const blockHex = await rpc(provider,'eth_blockNumber',[]);
+    if (guard && !guard()) fail('INVALIDATED','A conta ou a rede mudou; leitura invalidada.');
+    if (typeof blockHex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(blockHex)) fail('BAD_BLOCK','Número de bloco inválido.');
+    const block = BigInt(blockHex), tag = toHex(block);
+    const call = (to,data) => rpc(provider,'eth_call',[{to,data},tag]);
+    const [routerFactoryRaw, routerWbnbRaw, iukDecimalsRaw, wbnbDecimalsRaw, pairRaw, iukBalanceRaw, nativeBalanceRaw] = await Promise.all([
+      call(CONFIG.router,SELECTOR.factory), call(CONFIG.router,SELECTOR.weth), call(CONFIG.iuk,SELECTOR.decimals), call(CONFIG.wbnb,SELECTOR.decimals),
+      call(CONFIG.factory,SELECTOR.getPair + wordAddress(CONFIG.iuk) + wordAddress(CONFIG.wbnb)),
+      call(CONFIG.iuk,SELECTOR.balanceOf + wordAddress(account)),
+      rpc(provider,'eth_getBalance',[account,tag])
+    ]);
+    if (guard && !guard()) fail('INVALIDATED','A conta ou a rede mudou; leitura invalidada.');
+    const routerFactory = decodeAddress(routerFactoryRaw), routerWbnb = decodeAddress(routerWbnbRaw);
+    if (routerFactory !== normalizeAddress(CONFIG.factory)) fail('CONTRACT_MISMATCH','O router não aponta para a factory configurada.');
+    if (routerWbnb !== normalizeAddress(CONFIG.wbnb)) fail('CONTRACT_MISMATCH','O router não aponta para o WBNB configurado.');
+    const iukDecimalsBig = decodeUint(iukDecimalsRaw), wbnbDecimalsBig = decodeUint(wbnbDecimalsRaw);
+    if (iukDecimalsBig !== BigInt('18') || wbnbDecimalsBig !== BigInt('18')) fail('DECIMALS_MISMATCH','Decimais inesperados: esta página exige IUK e WBNB com 18 decimais.');
+    const pair = decodeAddress(pairRaw);
+    if (pair !== normalizeAddress(CONFIG.pair)) fail('PAIR_MISMATCH','A factory retornou um par diferente do endereço esperado.');
+    const [token0Raw,token1Raw] = await Promise.all([call(pair,SELECTOR.token0),call(pair,SELECTOR.token1)]);
+    const token0=decodeAddress(token0Raw), token1=decodeAddress(token1Raw);
+    const expected = new Set([normalizeAddress(CONFIG.iuk),normalizeAddress(CONFIG.wbnb)]);
+    if (token0 === token1 || !expected.has(token0) || !expected.has(token1)) fail('PAIR_TOKENS_MISMATCH','Os tokens do par não correspondem a IUK e WBNB.');
+    const iukBalance = decodeUint(iukBalanceRaw), nativeBalance = decodeQuantity(nativeBalanceRaw);
+    let quote = null;
+    if (amountText !== null && String(amountText).trim() !== '') {
+      const amountIn = parseUnits(String(amountText),Number(iukDecimalsBig));
+      const quoteRaw = await call(CONFIG.router,encodeGetAmountsOut(amountIn));
+      const values = decodeAmounts(quoteRaw);
+      if (values[0] !== amountIn) fail('BAD_QUOTE','A cotação devolveu uma entrada diferente da solicitada.');
+      quote = { amountIn, amountOut:values[1], formattedIn:formatUnits(amountIn,18), formattedOut:formatUnits(values[1],18) };
+    }
+    await assertContext(provider,account,guard);
+    return { block:block.toString(), account:normalizeAddress(account), iukDecimals:Number(iukDecimalsBig), wbnbDecimals:Number(wbnbDecimalsBig), iukBalance, nativeBalance, pair, token0, token1, quote };
+  }
+
+  const API = { CONFIG, ALLOWED, SELECTOR, rpc, connectWallet, parseUnits, formatUnits, decodeUint, decodeQuantity, decodeAddress, decodeAmounts, readSnapshot, normalizeAddress };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+
+  if (root && root.document) {
+    const $ = (id) => root.document.getElementById(id);
+    let provider = root.ethereum || (root.MathWallet && root.MathWallet.ethereum) || null;
+    let account = null, version = 0, listenersAttached = false, busy = false, connecting = false, connectEventSerial = 0;
+    const setText = (id,text) => { $(id).textContent = String(text); };
+    const short = (a) => a ? a.slice(0,6) + '…' + a.slice(-4) : 'não conectada nesta página';
+    function clearData() { ['blockValue','iukBalance','bnbBalance','pairValue','decimalsValue','quoteValue'].forEach(id=>setText(id,'—')); }
+    function setBusy(v) { busy=v; $('connectButton').disabled=v; $('refreshButton').disabled=v||!account; $('quoteButton').disabled=v||!account; }
+    function cleanup() {
+      if (provider && listenersAttached) {
+        const remove=typeof provider.removeListener==='function' ? provider.removeListener : provider.off;
+        if (typeof remove==='function') { remove.call(provider,'accountsChanged',onWalletChanged); remove.call(provider,'chainChanged',onWalletChanged); }
+      }
+      listenersAttached=false;
+    }
+    function onWalletChanged() {
+      if (connecting) {
+        connectEventSerial++; clearData();
+        setText('status','Evento da carteira durante conexão; confirmando estado final…');
+        return;
+      }
+      const changedAt=++version; account=null; clearData(); setText('accountLine','Conta: não verificada após mudança'); setText('networkLine','Rede: revalidando…');
+      setText('status','Conta/rede mudou. Leituras anteriores foram apagadas.'); setBusy(false);
+      if (!provider) return;
+      (async()=>{
+        try {
+          const chain=await rpc(provider,'eth_chainId',[]);
+          if (changedAt!==version) return;
+          const accounts=await rpc(provider,'eth_accounts',[]);
+          if (changedAt!==version) return;
+          if (typeof chain==='string' && BigInt(chain)===BigInt('97') && Array.isArray(accounts) && accounts.length) {
+            account=normalizeAddress(accounts[0]); setText('accountLine','Conta: '+short(account)); setText('networkLine','Rede: BSC Testnet · chain ID 97');
+            $('refreshButton').disabled=false; $('quoteButton').disabled=false;
+            setText('status','Contexto atualizado; toque em Atualizar leituras.');
+          } else {
+            setText('networkLine','Rede: recusada — somente chain ID 97');
+            setText('status','Conexão bloqueada até a carteira estar na BSC Testnet.');
+          }
+        } catch (_) { if (changedAt===version) { account=null; setText('networkLine','Rede: não verificada'); setText('status','Não foi possível revalidar a carteira.'); } }
+      })();
+    }
+    function attachListeners() {
+      if (listenersAttached || !provider || typeof provider.on!=='function') return;
+      provider.on('accountsChanged',onWalletChanged); provider.on('chainChanged',onWalletChanged); listenersAttached=true;
+    }
+    async function runRead(withAmount) {
+      if (!account || !provider) { setText('status','Conecte a carteira por este botão primeiro.'); return; }
+      const captured=account, op=++version, amount=withAmount ? $('amount').value : null; setBusy(true); setText('status','Validando rede, contratos e leituras…'); clearData();
+      try {
+        const result=await readSnapshot(provider,captured,amount,()=>op===version && account===captured);
+        if (op!==version || account!==captured) throw new Error('Leitura invalidada por mudança de contexto.');
+        setText('blockValue',result.block); setText('iukBalance',formatUnits(result.iukBalance,result.iukDecimals)+' IUK');
+        setText('bnbBalance',formatUnits(result.nativeBalance,18)+' tBNB'); setText('pairValue',result.pair+' · tokens IUK/WBNB confirmados');
+        setText('decimalsValue',result.iukDecimals+' / '+result.wbnbDecimals);
+        setText('quoteValue',result.quote ? result.quote.formattedIn+' IUK → '+result.quote.formattedOut+' WBNB' : 'Não solicitada');
+        setText('status','Leitura concluída no bloco '+result.block+'. Nenhuma transação foi feita.');
+      } catch (e) { clearData(); setText('status',e && e.message ? e.message : 'Falha na leitura; dados removidos.'); }
+      finally { if (op===version) setBusy(false); }
+    }
+    async function confirmConnectedAccount(candidate) {
+      for (let attempt=0; attempt<3; attempt++) {
+        const before=connectEventSerial;
+        const chain=await rpc(provider,'eth_chainId',[]);
+        const accounts=await rpc(provider,'eth_accounts',[]);
+        if (typeof chain!=='string' || BigInt(chain)!==BigInt('97')) fail('WRONG_CHAIN','Rede recusada: somente BSC Testnet (chain ID 97) é permitida.');
+        if (!Array.isArray(accounts) || accounts.length===0 || normalizeAddress(accounts[0])!==candidate) fail('ACCOUNT_CHANGED','A primeira conta selecionada mudou durante a confirmação final.');
+        if (before===connectEventSerial) return;
+      }
+      fail('UNSTABLE_CONTEXT','A carteira continuou mudando durante a confirmação.');
+    }
+    $('connectButton').addEventListener('click',async()=>{
+      if (!provider) provider = root.ethereum || (root.MathWallet && root.MathWallet.ethereum) || null;
+      if (!provider) { setText('providerStatus','Provider EIP-1193 não encontrado. Abra este arquivo no navegador integrado MathWallet ou compatível.'); setText('status','Nenhum acesso à carteira foi solicitado.'); return; }
+      if (busy) return;
+      ++version; connecting=true; connectEventSerial=0; setBusy(true); attachListeners(); setText('providerStatus','Pedido de conexão iniciado por toque explícito.'); setText('status','Aguardando autorização da carteira…');
+      try {
+        const connected=await connectWallet(provider);
+        await confirmConnectedAccount(connected);
+        connecting=false;
+        account=connected; setText('accountLine','Conta: '+short(account)); setText('networkLine','Rede: BSC Testnet · chain ID 97');
+        $('refreshButton').disabled=false; $('quoteButton').disabled=false; setText('status','Conectada. Nenhuma transação ou assinatura foi solicitada.');
+        setBusy(false); await runRead(false);
+      } catch(e) { connecting=false; ++version; account=null; clearData(); setText('accountLine','Conta: não conectada nesta página'); setText('networkLine',e && e.code==='WRONG_CHAIN'?'Rede: recusada — somente chain ID 97':'Rede: não verificada'); setText('status',e&&e.message?e.message:'Falha ao conectar.'); setBusy(false); }
+    });
+    $('refreshButton').addEventListener('click',()=>runRead(false));
+    $('quoteButton').addEventListener('click',()=>runRead(true));
+    root.addEventListener('pagehide',cleanup,{once:true});
+    if (!provider) setText('providerStatus','Provider EIP-1193 ainda não detectado; nenhuma solicitação foi feita.');
+  }
+})(typeof window !== 'undefined' ? window : null);
+</script>
+</body>
+</html>
